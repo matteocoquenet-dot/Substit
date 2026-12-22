@@ -44,6 +44,11 @@ details{margin-top:24px}summary{cursor:pointer;font-weight:600;margin-bottom:12p
 button.cell{border:.2mm dashed #c3c8cf;border-radius:0;background:none;color:#7b838e;font-size:4mm;font-weight:400;padding:0}
 button.cell.used{background:repeating-linear-gradient(45deg,#e3e6ea 0 2mm,#f3f4f6 2mm 4mm)}
 button.cell:hover{background:#e8effc;color:#000}
+button.cell.used{color:#4a515b}
+button.cell.over:hover{background:rgba(47,111,222,.12)}
+button.cell:focus-visible{outline:.8mm solid #2f6fde;outline-offset:-1mm}
+.feuille{display:flex;justify-content:space-between;align-items:center;gap:12px}.feuille h2{margin:0}
+#trop:empty{display:none}#trop{margin:0 0 8px}
 .e2{outline:.2mm dashed #c3c8cf;overflow:hidden;font-family:Poppins,Arial,sans-serif}
 .e2>div{position:absolute;left:0;top:0;width:105mm;height:42.4mm}
 .e2 .g{position:absolute;left:0;top:0;width:105mm;height:42.4mm}
@@ -79,16 +84,12 @@ button.cell:hover{background:#e8effc;color:#000}
   <button class="main" id="print" type="button">Imprimer</button>
  </div>
  <div class="done" id="done" hidden>
-  <p>Les étiquettes sont bien sorties ?</p>
-  <div class="row"><button id="yes" type="button">Oui, vider la liste</button><button id="no" type="button">Non, la garder</button></div>
+  <p>Les étiquettes sont bien sorties ? L’outil retiendra les cases utilisées.</p>
+  <div class="row"><button id="yes" type="button">Oui, c’est bon</button><button id="no" type="button">Non, garder la liste</button></div>
  </div>
  <details>
   <summary>Réglages de la feuille</summary>
-  <label>Format<select id="rows">
-   <option value="8">16 étiquettes (105 × 37 mm)</option>
-   <option value="7">14 étiquettes (105 × 42,4 mm)</option>
-   <option value="6">12 étiquettes (105 × 49,5 mm)</option>
-   <option value="5">10 étiquettes (105 × 59,4 mm)</option></select></label>
+  <p class="mut">Planches de 14 étiquettes autocollantes : 2 colonnes de 7, 105 × 42,4 mm chacune, sans marge.</p>
   <div class="row">
    <label>Décaler à droite (mm)<input id="dx" type="number" step="0.5" min="-10" max="10"></label>
    <label>Décaler vers le bas (mm)<input id="dy" type="number" step="0.5" min="-10" max="10"></label>
@@ -97,15 +98,20 @@ button.cell:hover{background:#e8effc;color:#000}
  </details>
 </div>
 <div>
- <p class="mut hint">Feuille déjà entamée ? Cliquez sur la première étiquette encore collée. À l’impression, choisissez l’échelle 100 % et aucune marge.</p>
+ <div class="hint feuille"><div><h2>Votre feuille</h2><p class="mut" id="etat"></p></div><button type="button" id="neuve">Nouvelle feuille</button></div>
+ <p class="mut hint">Cliquez sur chaque étiquette déjà décollée : l’outil la saute. Recliquez pour la remettre. À l’impression, choisissez l’échelle 100 % et aucune marge.</p>
+ <p class="err hint" id="trop" role="status"></p>
  <div id="pages"></div>
 </div>
 </div>
 <script>
 const $=id=>document.getElementById(id), KEY='substitutions-drive';
-let S={items:[],start:0,rows:7,dx:0,dy:0};
+let S={items:[],rows:7,dx:0,dy:0};
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 S.items.forEach(i=>i.take=i.take||1);
+S.rows=7; /* format fixe des planches du drive */
+if(!Array.isArray(S.used))S.used=Array.from({length:14},(_,i)=>i<(S.start||0));
+delete S.start;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 
 /* Code 128 : paires de chiffres en jeu C, le reste en jeu B */
@@ -142,24 +148,31 @@ const msg=it=>`Votre Drive Auchan Petite&#8209;Forêt a dû remplacer un de vos 
 const M=(it,x,y,w,z=2.8,o={})=>T(o.t||msg(it),x,y,w,z,{wt:500,wrap:1,lh:1.36,ex:'text-wrap:balance;',...o});
 const CB='Caveat Brush';
 const etiquette=it=>G('<path d="M7.5 17.4L46.5 16.2" stroke="#d4d4d4" stroke-width="5" stroke-linecap="butt"/>')+T('Petit',6,4.2,44,8,{f:CB,wt:400,lh:1})+T('changement !',6,12.2,46,8.6,{f:CB,wt:400,lh:1})+M(it,6,24.6,45)+col(it,56,7.2);
-const tag2=(it,pos,h)=>{const k=Math.min(1,h/42.43);return `<div class="cell e2" style="${pos}"><div style="top:${((h-42.4)/2).toFixed(3)}mm;transform:scale(${k.toFixed(4)})">${etiquette(it)}</div></div>`};
+const tag2=(it,pos,h)=>{const k=.88; /* marge d'erreur autour de l'étiquette */return `<div class="cell e2" style="${pos}"><div style="top:${((h-42.4)/2).toFixed(3)}mm;transform:scale(${k.toFixed(4)})">${etiquette(it)}</div></div>`};
 
 const flat=()=>S.items.flatMap(it=>Array(it.qty).fill(it));
+/* place chaque étiquette sur la prochaine case libre ; seule la 1re feuille peut être entamée */
+function places(){
+ const free=[];S.used.forEach((u,i)=>u||free.push(i));
+ return flat().map((it,n)=>({it,k:n<free.length?free[n]:14+n-free.length}));
+}
 function render(){
- const per=S.rows*2,h=297/S.rows,all=flat();
- S.start=Math.min(S.start,per-1);
- const total=S.start+all.length,np=Math.max(1,Math.ceil(total/per));let out='';
+ const per=14,h=297/7,all=flat(),pl=places(),at={};pl.forEach(p=>at[p.k]=p.it);
+ const np=pl.length?Math.floor(pl[pl.length-1].k/per)+1:1;let out='';
  for(let p=0;p<np;p++){
   out+=`<div class="sheet"><div class="shift" style="transform:translate(${S.dx}mm,${S.dy}mm)">`;
   for(let i=0;i<per;i++){
    const k=p*per+i,pos=`left:${i%2*105}mm;top:${(Math.floor(i/2)*h).toFixed(3)}mm;height:${h.toFixed(3)}mm`;
-   const it=k>=S.start&&all[k-S.start];
-   if(it)out+=tag2(it,pos,h);
-   else if(p==0)out+=`<button type="button" class="cell ${k<S.start?'used':''}" data-k="${k}" style="${pos}">${k<S.start?'Déjà utilisée':'Commencer ici'}</button>`;
+   if(at[k])out+=tag2(at[k],pos,h);
+   if(p==0)out+=`<button type="button" class="cell ${at[k]?'over':S.used[k]?'used':''}" data-k="${k}" aria-pressed="${S.used[k]}" aria-label="Case ${k+1}${S.used[k]?', décollée':', libre'}" style="${pos}">${at[k]?'':S.used[k]?'<b>Décollée</b>':'Libre'}</button>`;
   }
   out+='</div></div>';
  }
  $('pages').innerHTML=out;
+ const nf=S.used.filter(u=>!u).length;
+ $('etat').textContent=nf==14?'Feuille neuve, 14 étiquettes libres':`${nf} étiquette${nf>1?'s':''} libre${nf>1?'s':''} sur cette feuille`;
+ $('neuve').disabled=nf==14;
+ $('trop').textContent=np>1?`Il n’y a pas assez de place : ${np} feuilles vont sortir. ${np>2?'Les suivantes doivent être neuves.':'La 2e doit être neuve.'}`:'';
  $('count').textContent=all.length?`${all.length} étiquette${all.length>1?'s':''} à imprimer`:'Aucune étiquette à imprimer';
  $('list').innerHTML=S.items.map((it,i)=>`<li><div><b>${esc(it.code)}</b>${it.qty>1?' × '+it.qty:''}<small>${esc(it.src)} → ${esc(it.dest)}${it.take>1?` · ${it.take} pour 1`:''}</small></div><button type="button" data-e="${i}">Modifier</button><button type="button" data-d="${i}">Retirer</button></li>`).join('');
  $('print').disabled=!all.length;
@@ -190,11 +203,20 @@ $('list').onclick=e=>{
  else if(d.e!=null){const it=S.items.splice(d.e,1)[0];for(const k in it)$(k).value=it[k];$('src').focus()}
  else return;render();
 };
-$('pages').onclick=e=>{const b=e.target.closest('button.cell');if(b){S.start=+b.dataset.k;render()}};
+$('pages').onclick=e=>{const b=e.target.closest('button.cell');if(!b)return;const k=+b.dataset.k;
+ S.used[k]=!S.used[k];if(S.used.every(u=>u))S.used.fill(false);
+ render();const n=document.querySelector(`button.cell[data-k="${k}"]`);if(n)n.focus({preventScroll:true})};
+$('neuve').onclick=()=>{S.used.fill(false);render()};
 $('print').onclick=()=>{window.print();$('done').hidden=false};
 $('no').onclick=()=>$('done').hidden=true;
-$('yes').onclick=()=>{S.start=(S.start+flat().length)%(S.rows*2);S.items=[];$('done').hidden=true;render()};
-['rows','dx','dy'].forEach(id=>{$(id).value=S[id];$(id).onchange=()=>{S[id]=+$(id).value||0;render()}});
+$('yes').onclick=()=>{
+ const ks=places().map(p=>p.k),last=Math.floor(ks[ks.length-1]/14);
+ if(last>0)S.used.fill(false);
+ ks.forEach(k=>{if(Math.floor(k/14)==last)S.used[k%14]=true});
+ if(S.used.every(u=>u))S.used.fill(false);
+ S.items=[];$('done').hidden=true;render();
+};
+['dx','dy'].forEach(id=>{$(id).value=S[id];$(id).onchange=()=>{S[id]=+$(id).value||0;render()}});
 render();
 </script>
 </body>
