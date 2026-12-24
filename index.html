@@ -54,7 +54,31 @@ button.cell:focus-visible{outline:.8mm solid #2f6fde;outline-offset:-1mm}
 dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:0;border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 18px 60px rgba(20,24,32,.35);overflow:auto}
 dialog::backdrop{background:rgba(24,28,36,.55)}
 .nv-haut{background:#eceff3;padding:20px 24px 14px}.nv-haut svg{position:static!important;display:block;width:100%!important;height:auto!important}
-.nv{padding:18px 24px 22px}.nv h2{font:700 23px/1.25 Poppins,Arial,sans-serif;margin:2px 0 8px;text-wrap:balance}
+.nv-haut{position:relative;overflow:hidden;min-height:0}.nv-haut svg{aspect-ratio:105/42.4}.nv-haut.nuit{background:linear-gradient(#172b47,#38608a)}
+.nv{padding:18px 24px 22px}
+@media(prefers-reduced-motion:no-preference){
+ dialog[open]{animation:entre .23s cubic-bezier(.2,.9,.25,1)}dialog[open]::backdrop{animation:voile .18s ease-out}
+ dialog.part{animation:sort .10s ease-in forwards}dialog.part::backdrop{animation:voile .10s ease-in reverse forwards}
+ .joue .m-ruban,.joue .m-texte,.joue .m-photo,.joue .m-code,.joue .m-sol{transform-box:fill-box}
+ .joue .g{animation:pose .26s cubic-bezier(.2,.9,.25,1) both}
+ .joue .m-ruban{animation:deroule .31s .18s cubic-bezier(.3,.7,.2,1) both}
+ .joue .m-code{animation:monte .23s .42s cubic-bezier(.2,.9,.25,1) both}
+ .joue .m-photo{transform-origin:50% 50%;animation:saute .31s .65s cubic-bezier(.3,1.5,.5,1) both}
+ .joue .m-texte{animation:ecrit .39s .83s cubic-bezier(.4,.2,.3,1) both}
+ .joue .m-sol{transform-origin:50% 100%;animation:pousse .26s 1.09s cubic-bezier(.3,1.5,.5,1) both}
+ .joue::after{content:"";position:absolute;inset:-20% auto -20% -45%;width:32%;transform:skewX(-18deg);background:linear-gradient(90deg,#fff0,#ffffff8c,#fff0);animation:reflet .47s 1.35s ease-in-out both}
+ .joue+.nv>*{animation:arrive .23s cubic-bezier(.2,.9,.25,1) both}
+ .joue+.nv>:nth-child(1){animation-delay:.13s}.joue+.nv>:nth-child(2){animation-delay:.17s}.joue+.nv>:nth-child(3){animation-delay:.21s}.joue+.nv>:nth-child(4){animation-delay:.25s}
+ .tard .m-photo{transform-box:fill-box;transform-origin:50% 50%;animation:saute .31s cubic-bezier(.3,1.5,.5,1) both}.tard .m-texte{animation:none}
+ .neige i{position:absolute;top:-10px;width:var(--t);height:var(--t);border-radius:50%;background:#fff;opacity:.85;animation:tombe var(--d) var(--r) linear infinite}
+}
+@keyframes entre{from{opacity:0;transform:translateY(26px) scale(.95)}}@keyframes sort{to{opacity:0;transform:translateY(10px) scale(.97)}}@keyframes voile{from{opacity:0}}
+@keyframes pose{from{opacity:0;transform:translateY(10px) scale(.96)}}
+@keyframes deroule{from{clip-path:inset(-20% 100% -20% -5%)}to{clip-path:inset(-20% -8% -20% -8%)}}
+@keyframes monte{from{opacity:0;transform:translateY(5px)}}@keyframes saute{from{opacity:0;transform:scale(.4) rotate(-7deg)}}
+@keyframes ecrit{from{clip-path:inset(-5% 100% -5% 0)}to{clip-path:inset(-5% -3% -5% 0)}}@keyframes pousse{from{opacity:0;transform:translateY(3px) scale(.7)}}
+@keyframes reflet{to{left:125%}}@keyframes arrive{from{opacity:0;transform:translateY(12px)}}
+@keyframes tombe{to{transform:translate(var(--x),330px)}}.nv h2{font:700 23px/1.25 Poppins,Arial,sans-serif;margin:2px 0 8px;text-wrap:balance}
 .nv h2:focus{outline:none}
 .nv .ver{color:var(--acc);font-weight:600;font-size:14px;margin:0}
 .nv .txt{margin:0 0 20px;color:#4d5560;font-size:17px;text-wrap:pretty}
@@ -257,14 +281,14 @@ const TITRE2='Victime de son succès';
 const et5=(c,p)=>p.map(([x,y,r])=>ci(x,y,r,c,.9)).join('');
 const scene=(it,d)=>{const [a,r]=rubG(d.r),[b,h]=VG(...d.ciel),id='sc'+(++gid),k=d.k,ph=photo(it);
  return a+b+card(4.4,2.2,98.2,38,1.8,h)+`<defs><clipPath id="${id}"><rect x="4.4" y="2.2" width="98.2" height="38" rx="1.8"/></clipPath></defs><g clip-path="url(#${id})" stroke="none">${d.fond}</g>`
- +pa('M2.2 13L4.4 15V13Z',d.r[0])+forme(drap(2.2,55,k?4.8:4.4,13),r)+(k?nappe(2.2,54.6,4.9,k):'')+titre(d.w||TITRE2,5.6,k?11.2:10.2,4.2,44.4)
+ +'<g class="m-ruban">'+pa('M2.2 13L4.4 15V13Z',d.r[0])+forme(drap(2.2,55,k?4.8:4.4,13),r)+(k?nappe(2.2,54.6,4.9,k):'')+titre(d.w||TITRE2,5.6,k?11.2:10.2,4.2,44.4)+'</g><g class="m-texte">'
  +para(phrase(it,d),8,14.4,53.6,16,4.6,d.txt||'#000')
- +LOGO(8,34.5,20,d.lg)+d.sol
+ +'</g>'+LOGO(8,34.5,20,d.lg)+'<g class="m-sol">'+d.sol+'</g><g class="m-photo">'
  /* photo du produit manquant, ou grand dessin s'il n'y en a pas */
- +(ph?card(69.4,4.4,31.2,23,1.2,'#fff')+`<image href="${esc(ph)}" x="70.6" y="5.2" width="28.8" height="21.4" preserveAspectRatio="xMidYMid meet"/>`:d.hero(85,15.8))
+ +(ph?card(69.4,4.4,31.2,23,1.2,'#fff')+`<image href="${esc(ph)}" x="70.6" y="5.2" width="28.8" height="21.4" preserveAspectRatio="xMidYMid meet"/>`:d.hero(85,15.8))+'</g><g class="m-code">'
  /* partie pour l'équipe : adresses et code-barres, en petit */
  +card(63.4,28.6,37.2,10.2,1,'#fff')+adresses(it,65,30.9,34)+(N(it)?X(`x${it.take}`,99,38,3,{a:'end',b:700}):'')
- +barres(it.code,66.4,31.7,31.2,4.3,.4).svg+X(it.code,82,38.2,2.3,{a:'middle',b:600,w:26,e:'letter-spacing=".3"'})};
+ +barres(it.code,66.4,31.7,31.2,4.3,.4).svg+X(it.code,82,38.2,2.3,{a:'middle',b:600,w:26,e:'letter-spacing=".3"'})+'</g>'};
 const sc=f=>it=>G(scene(it,f()));
 const flocs=(c,o,p)=>p.map(([x,y,r])=>flo(x,y,r,c,o,.22)).join('');
 const pend=(x,y,s,...c)=>li(`M${x} 2.2V${y-4*s}`,'#e7c266',.2)+mm(['boule',...c],x,y,s);
@@ -390,10 +414,19 @@ $('yes').onclick=()=>{
 ['dx','dy'].forEach(id=>{$(id).value=S[id];$(id).onchange=()=>{S[id]=+$(id).value||0;render()}});
 /* fenêtre « Nouvelle version » : à chaque ouverture de l'outil, jusqu'au 27 décembre 2026 à 18 h */
 const ANNONCE=()=>new Date()<new Date(2026,11,27,18);
-function nouveautes(){const ex={src:'FD04C2',dest:'FC08A3',code:'59832',nom:'Pépito Pépites 300 g',qty:1,take:1},dessin=()=>$('nv-et').innerHTML=modele()(ex);
- dessin();chercher(ex);PH[ex.code].fin.then(dessin);$('nouveau').showModal();$('nv-t').focus();$('nouveau').scrollTop=0}
-$('nv-ok').onclick=()=>$('nouveau').close();
-$('nouveau').onclick=e=>{if(e.target==$('nouveau'))$('nouveau').close()};
+function nouveautes(){const ex={src:'FD04C2',dest:'FC08A3',code:'59832',nom:'Pépito Pépites 300 g',qty:1,take:1},h=$('nv-et'),noel=modele()==MODELES.noel;let fait=0;
+ /* quelques flocons, seulement avec l'étiquette de Noël */
+ const flocons=noel?'<div class="neige">'+Array.from({length:16},(_,i)=>`<i style="left:${(i*37+5)%100}%;--t:${3+i%4}px;--d:${5+i%5}s;--r:${-(i*1.7%8).toFixed(1)}s;--x:${(i%2?1:-1)*(8+i%3*9)}px"></i>`).join('')+'</div>':'';
+ const dessin=c=>{h.className='nv-haut '+(noel?'nuit ':'')+c;h.innerHTML=flocons+modele()(ex);fait=1};
+ h.className='nv-haut'+(noel?' nuit':'');h.innerHTML='<svg viewBox="0 0 105 42.4"></svg>';
+ chercher(ex);const p=PH[ex.code].fin;
+ /* on attend un peu la photo pour jouer la scène en entier ; si elle tarde, elle arrive ensuite toute seule */
+ const stop=setTimeout(()=>dessin('joue'),600);
+ p.then(()=>{clearTimeout(stop);dessin(fait?'tard':'joue')});
+ $('nouveau').className='';$('nouveau').showModal();$('nv-t').focus();$('nouveau').scrollTop=0}
+function fermer(){const n=$('nouveau');if(matchMedia('(prefers-reduced-motion:reduce)').matches)return n.close();n.className='part';setTimeout(()=>n.close(),95)}
+$('nv-ok').onclick=fermer;
+$('nouveau').onclick=e=>{if(e.target==$('nouveau'))fermer()};
 $('nouveau').onclose=()=>$('src').focus();
 $('nv-voir').onclick=nouveautes;$('nv-voir').hidden=!ANNONCE();
 render();
