@@ -68,8 +68,8 @@ button.cell:focus-visible{outline:.8mm solid #2f6fde;outline-offset:-1mm}
  <form id="f" autocomplete="off" novalidate>
   <label>Adresse où je prends le produit<small>L’emplacement du produit de remplacement</small><input class="adr" id="src" maxlength="24"></label>
   <label>Adresse où ça va<small>L’emplacement du produit manquant</small><input class="adr" id="dest" maxlength="24"></label>
-  <label>Nom du produit manquant<small>Écrit sur l’étiquette pour le client. Exemple : Nutella 750 g</small><input id="nom" maxlength="45"></label>
-  <label>Code article du produit manquant<small>Le CUG : il donne le code-barres et la photo du produit</small><input id="code" maxlength="20" inputmode="numeric"></label>
+  <label>Code article du produit manquant<small>Le CUG : il donne le code-barres, la photo et le nom du produit</small><input id="code" maxlength="20" inputmode="numeric"></label>
+  <label>Nom du produit manquant<small>Laisse vide : il se met tout seul grâce au CUG. Écris-le seulement pour le changer</small><input id="nom" maxlength="70"></label>
   <div class="row">
   <label>J’en prends combien ?<small>Pour 1 produit manquant</small><input id="take" type="number" min="1" max="20" value="1" inputmode="numeric"></label>
   <label>Nombre d’étiquettes<small>1 par produit manquant</small><input id="qty" type="number" min="1" max="50" value="1" inputmode="numeric"></label>
@@ -279,11 +279,17 @@ return {
 const RELAIS='https://etiquettes-nine.vercel.app/api/photo',PH={};
 function photo(it){return PH[it.code]&&PH[it.code].ok?PH[it.code].url:''}
 function chercher(it){
- if(PH[it.code]||!/^\d{3,9}$/.test(it.code))return;
- const p=PH[it.code]={url:RELAIS+'?code='+it.code+'&nom='+encodeURIComponent(it.nom||'')};
- p.fin=new Promise(ok=>{const im=new Image(),f=v=>{if(p.vu)return;p.vu=1;p.ok=v;ok();render()};im.onload=()=>f(true);im.onerror=()=>f(false);setTimeout(()=>f(false),45000);im.src=p.url});
+ if(!/^\d{3,9}$/.test(it.code))return;
+ if(PH[it.code]){nommer(it.code);return}
+ const p=PH[it.code]={},q='?code='+it.code+'&nom='+encodeURIComponent(it.nom||'');
+ p.fin=new Promise(ok=>{const fini=v=>{if(p.vu)return;p.vu=1;p.ok=v;nommer(it.code);ok();render()};
+  const image=u=>{p.url=u;const im=new Image();im.onload=()=>fini(true);im.onerror=()=>fini(false);im.src=u};
+  setTimeout(()=>fini(false),45000);
+  fetch(RELAIS+q+'&json=2').then(r=>r.json()).then(j=>{p.nom=/recherche/i.test(j.nom||'')?'':j.nom;j.photo?image(j.photo):fini(false)}).catch(()=>image(RELAIS+q))});
 }
-const etatPhoto=it=>{const p=PH[it.code];return !p?'photo introuvable':!p.vu?'recherche de la photo…':p.ok?'photo trouvée':'photo introuvable'};
+/* le nom trouvé sur Auchan.fr remplit les étiquettes qui n'en ont pas */
+function nommer(code){const n=PH[code].nom;if(n)S.items.forEach(i=>{if(i.code==code&&!i.nom)i.nom=n})}
+const etatPhoto=it=>{const p=PH[it.code];return (!p?'photo introuvable':!p.vu?'recherche sur Auchan.fr…':p.ok?'photo trouvée':'photo introuvable')+(it.nom||p&&!p.vu?'':' · nom à écrire')};
 /* chaque fête s'affiche de 2 jours avant à 1 jour après ; le 1er avril, le jour même */
 const paques=y=>{const a=y%19,b=y/100|0,c=y%100,h=(19*a+b-(b/4|0)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c/4|0)-h-c%4)%7,m=(a+11*h+22*l)/451|0,n=h+l-7*m+114;return [(n/31|0)-1,n%31+1]};
 function modele(d=new Date()){
@@ -300,6 +306,7 @@ function places(){
  return flat().map((it,n)=>({it,k:n<free.length?free[n]:14+n-free.length}));
 }
 function render(){
+ S.items.forEach(i=>{if(/^votre recherche/i.test(i.nom||''))i.nom=''});
  S.items.forEach(chercher);
  const per=14,h=297/7,all=flat(),pl=places(),at={};pl.forEach(p=>at[p.k]=p.it);
  const np=pl.length?Math.floor(pl[pl.length-1].k/per)+1:1;let out='';
@@ -340,7 +347,7 @@ $('f').onsubmit=e=>{
  $('err').textContent='';$('f').reset();$('src').focus();$('done').hidden=true;render();
 };
 /* Entrée (ou la douchette) passe au champ suivant */
-['src','dest','nom'].forEach((id,i)=>$(id).onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();$(['dest','nom','code'][i]).focus()}});
+['src','dest'].forEach((id,i)=>$(id).onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();$(['dest','code'][i]).focus()}});
 $('list').onclick=e=>{
  const d=e.target.dataset;
  if(d.d!=null)S.items.splice(d.d,1);
